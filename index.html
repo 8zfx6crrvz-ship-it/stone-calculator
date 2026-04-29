@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>石材 견적 계산기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#0f0f0f;color:#e8e0d4;font-family:'Noto Sans KR',sans-serif;}
+  input,select{outline:none;}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;}
+  .num{font-family:'DM Mono',monospace;}
+  .lbl{font-size:11px;color:#666;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px;}
+  .sec{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#555;}
+  .inp{background:#111;border:1px solid #2e2e2e;border-radius:6px;color:#e8e0d4;padding:8px 12px;font-family:'DM Mono',monospace;font-size:13px;transition:border-color .15s;width:100%;}
+  .inp:focus{border-color:#c8a96e66;}
+  .sel{background:#111;border:1px solid #2e2e2e;border-radius:6px;color:#e8e0d4;padding:8px 10px;font-size:13px;width:100%;cursor:pointer;}
+  .sel:focus{border-color:#c8a96e66;}
+  .tab{padding:4px 12px;font-size:11px;border-radius:5px;border:1px solid #333;background:transparent;color:#666;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+  .tab.on{background:#c8a96e22;border-color:#c8a96e66;color:#c8a96e;}
+  .tab.uon{background:#7eb8d422;border-color:#7eb8d466;color:#7eb8d4;}
+  .ghost{background:transparent;color:#666;padding:6px 12px;border:1px solid #333;border-radius:6px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;font-size:13px;transition:all .15s;}
+  .ghost:hover{border-color:#555;color:#aaa;}
+  .primary{background:#c8a96e;color:#0f0f0f;padding:8px 18px;font-weight:700;border:none;border-radius:6px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;font-size:13px;}
+  .primary:hover{background:#d4b97e;}
+  .danger{background:transparent;color:#c06060;padding:4px 10px;border:1px solid #c0606033;border-radius:6px;font-size:12px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;}
+  .danger:hover{background:#c0606022;}
+  .edit-btn{background:transparent;color:#888;padding:3px 8px;border:1px solid #333;border-radius:5px;font-size:11px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;}
+  .edit-btn:hover{border-color:#555;color:#bbb;}
+  .crow{display:flex;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;border-radius:8px;border:1px solid #222;background:#141414;transition:all .15s;}
+  .crow:hover{border-color:#333;}
+  .crow.on{border-color:#c8a96e44;background:#1e1b14;}
+  input[type=checkbox]{accent-color:#c8a96e;width:15px;height:15px;cursor:pointer;}
+  .badge{background:#c8a96e11;border:1px solid #c8a96e33;border-radius:6px;padding:6px 12px;font-size:13px;}
+  .badgeb{background:#7eb8d411;border:1px solid #7eb8d433;border-radius:6px;padding:6px 12px;font-size:13px;}
+  .badgep{background:#a06ec811;border:1px solid #a06ec833;border-radius:6px;padding:6px 12px;font-size:13px;}
+  .fixed-tag{background:#a06ec822;border:1px solid #a06ec844;border-radius:4px;padding:1px 6px;font-size:10px;color:#c49de8;}
+  .g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;}
+  .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  .divider{border:none;border-top:1px solid #1e1e1e;margin:6px 0;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#c8a96e;color:#0f0f0f;padding:8px 20px;border-radius:20px;font-size:12px;font-weight:700;pointer-events:none;z-index:999;white-space:nowrap;}
+  .modal-bg{position:fixed;inset:0;background:#000000aa;display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;}
+  .modal{background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:24px;width:100%;max-width:420px;}
+  .grand-total{font-size:42px;font-weight:700;color:#c8a96e;font-family:'DM Mono',monospace;line-height:1;}
+  .subtotal-num{font-size:18px;font-weight:700;font-family:'DM Mono',monospace;color:#c8a96e;}
+  .subtotalp-num{font-size:18px;font-weight:700;font-family:'DM Mono',monospace;color:#c49de8;}
+  @media(max-width:640px){.g4{grid-template-columns:1fr 1fr;}.g3{grid-template-columns:1fr 1fr;}.grand-total{font-size:36px;}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const SUPABASE_URL = "https://yivqftoczntmcpsvmfoe.supabase.co";
+const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlpdnFmdG9jem50bWNwc3ZtZm9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MzQ1MTgsImV4cCI6MjA5MzAxMDUxOH0.r_tv6x62QV65hX1rS4BfDvZ1sSR8e5bLFP905cbRtuY";
+
+const DEFAULT_PRESETS = [
+  { name:"포천석", priceMode:"sqm", b2b:38000, retail:76000, fixedPrice:0, fixedUnit:"장" },
+];
+const DEFAULT_EXTRAS = [
+  {id:"cut_small",  label:"소형재단",   unit:"장", price:3000 },
+  {id:"cut_basic",  label:"기본재단",   unit:"장", price:5000 },
+  {id:"jolde",      label:"쫄대",       unit:"m",  price:3000 },
+  {id:"gosra",      label:"고스라",     unit:"m",  price:5000 },
+  {id:"backdomain", label:"뒷도매",     unit:"m",  price:10000},
+  {id:"nonslip1",   label:"논슬립 1줄", unit:"m",  price:3000 },
+  {id:"nonslip2",   label:"논슬립 2줄", unit:"m",  price:8000 },
+  {id:"nonslip3",   label:"논슬립 3줄", unit:"m",  price:10000},
+  {id:"hexagon",    label:"육각따기",   unit:"개", price:4500 },
+  {id:"trench",     label:"트렌치덮개", unit:"개", price:5000 },
+  {id:"hole",       label:"타공",       unit:"개", price:20000},
+  {id:"diagonal",   label:"사선재단",   unit:"개", price:10000},
+];
+const WIDTHS  = [100,150,200,250,300,350,400,450,500,600];
+const LENGTHS = [600,900,1200,1500,1800,2100,2400];
+const LOCAL_KEY = "stone_presets_v1";
+const EXTRAS_KEY = "stone_extras_v1";
+
+async function sbFetch(path, opts={}) {
+  try {
+    const res = await fetch(SUPABASE_URL + path, {
+      ...opts,
+      headers: {"apikey":SUPABASE_ANON,"Authorization":`Bearer ${SUPABASE_ANON}`,"Content-Type":"application/json","Prefer":"return=representation",...(opts.headers||{})}
+    });
+    if (!res.ok) return null;
+    const text = await res.text();
+    try { return JSON.parse(text); } catch { return null; }
+  } catch(e) { return null; }
+}
+
+async function loadCloudPresets(userId) {
+  const data = await sbFetch(`/rest/v1/presets?user_id=eq.${encodeURIComponent(userId)}&order=updated_at.desc&limit=1`);
+  if (data && data.length > 0) return data[0].data;
+  return null;
+}
+
+async function saveCloudPresets(userId, presets) {
+  const existing = await sbFetch(`/rest/v1/presets?user_id=eq.${encodeURIComponent(userId)}&limit=1`);
+  if (existing && existing.length > 0) {
+    await sbFetch(`/rest/v1/presets?user_id=eq.${encodeURIComponent(userId)}`, {method:"PATCH", body:JSON.stringify({data:presets,updated_at:new Date().toISOString()})});
+  } else {
+    await sbFetch(`/rest/v1/presets`, {method:"POST", body:JSON.stringify({user_id:userId,data:presets,updated_at:new Date().toISOString()})});
+  }
+}
+
+function comma(n) {
+  if (!n && n!==0) return "";
+  return Math.round(n).toLocaleString("ko-KR");
+}
+function pn(s) {
+  const v = parseFloat(String(s).replace(/,/g,""));
+  return isNaN(v)?0:v;
+}
+
+function loadLocalPresets() {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) return JSON.parse(raw).map(s=>({priceMode:"sqm",fixedPrice:0,fixedUnit:"장",...s,fixedPrice:s.fixedPrice??s.plPrice??0,fixedUnit:s.fixedUnit??"장"}));
+  } catch(e) {}
+  return DEFAULT_PRESETS;
+}
+
+function loadExtras() {
+  try {
+    const raw = localStorage.getItem(EXTRAS_KEY);
+    if (raw) return JSON.parse(raw).map(e=>({...e,qty:"",enabled:false}));
+  } catch(e) {}
+  return DEFAULT_EXTRAS.map(e=>({...e,qty:"",enabled:false}));
+}
+
+function saveExtrasLocal(extras) {
+  try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras.map(e=>({id:e.id,label:e.label,unit:e.unit,price:e.price})))); } catch(e) {}
+}
+
+function getUserId() {
+  let id = localStorage.getItem("stone_user_id");
+  if (!id) { id = "user_"+Math.random().toString(36).slice(2)+Date.now(); localStorage.setItem("stone_user_id",id); }
+  return id;
+}
+
+const newRow = (firstName) => ({
+  id:Date.now()+Math.random(), label:"", calcMode:"size",
+  name:firstName||"포천석", priceType:"retail", customPrice:"",
+  width:"", widthCustom:"", length:"", lengthCustom:"",
+  qty:"", sqmManual:"", lossType:"actual", lossMulti:1.3,
+  cutting:true, unitQty:"", unitPriceEa:"",
+});
+
+const emptyNp = () => ({name:"",priceMode:"sqm",b2b:"",retail:"",fixedPrice:"",fixedUnit:"장"});
+
+function App() {
+  const [userId]              = useState(getUserId);
+  const [presets, setPresets] = useState(loadLocalPresets);
+  const [rows, setRows]       = useState(()=>[newRow(loadLocalPresets()[0]?.name)]);
+  const [extras, setExtras]   = useState(loadExtras);
+  const [showAdd, setShowAdd] = useState(false);
+  const [showPresets, setShowPresets] = useState(false);
+  const [showExtrasEdit, setShowExtrasEdit] = useState(false);
+  const [showAddExtra, setShowAddExtra]     = useState(false);
+  const [newExtra, setNewExtra]             = useState({label:"",unit:"m",price:""});
+  const [np, setNp]           = useState(emptyNp());
+  const [editIdx, setEditIdx] = useState(null);
+  const [ep, setEp]           = useState(emptyNp());
+  const [toast, setToast]     = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState(null);
+  const [showShare, setShowShare] = useState(false);
+  const [importId, setImportId]   = useState("");
+
+  useEffect(()=>{
+    (async()=>{
+      setSyncing(true);
+      const cloud = await loadCloudPresets(userId);
+      if (cloud && cloud.length > 0) {
+        const m = cloud.map(s=>({priceMode:"sqm",fixedPrice:0,fixedUnit:"장",...s,fixedPrice:s.fixedPrice??s.plPrice??0,fixedUnit:s.fixedUnit??"장"}));
+        setPresets(m);
+        try { localStorage.setItem(LOCAL_KEY, JSON.stringify(m)); } catch(e) {}
+      }
+      setSyncing(false);
+    })();
+  }, []);
+
+  const savePresets = useCallback(async (next) => {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(next)); } catch(e) {}
+    setSyncing(true);
+    await saveCloudPresets(userId, next);
+    setSyncing(false);
+    setLastSync(new Date());
+    showToast("저장됨 ✓");
+  }, [userId]);
+
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(""),2500); };
+
+  const addRow = () => setRows(p=>[...p,newRow(presets[0]?.name)]);
+  const delRow = id => setRows(p=>p.filter(r=>r.id!==id));
+  const upd = (id,f,v) => setRows(p=>p.map(r=>r.id===id?{...r,[f]:v}:r));
+
+  const savePreset = () => {
+    if (!np.name) return;
+    const next = [...presets,{name:np.name,priceMode:np.priceMode,b2b:pn(np.b2b),retail:pn(np.retail),fixedPrice:pn(np.fixedPrice),fixedUnit:np.fixedUnit||"장"}];
+    setPresets(next); savePresets(next); setNp(emptyNp()); setShowAdd(false);
+  };
+
+  const startEdit = i => {
+    const s=presets[i]; setEditIdx(i);
+    setEp({name:s.name,priceMode:s.priceMode||"sqm",b2b:String(s.b2b||""),retail:String(s.retail||""),fixedPrice:String(s.fixedPrice||s.plPrice||""),fixedUnit:s.fixedUnit||"장"});
+    setShowAdd(false);
+  };
+
+  const saveEdit = () => {
+    if (!ep.name) return;
+    const oldName=presets[editIdx].name;
+    const next=presets.map((s,i)=>i===editIdx?{name:ep.name,priceMode:ep.priceMode,b2b:pn(ep.b2b),retail:pn(ep.retail),fixedPrice:pn(ep.fixedPrice),fixedUnit:ep.fixedUnit||"장"}:s);
+    setPresets(next); savePresets(next);
+    setRows(p=>p.map(r=>r.name===oldName?{...r,name:ep.name}:r));
+    setEditIdx(null);
+  };
+
+  const delPreset = i => {
+    if (presets.length===1) return;
+    const delName=presets[i].name, fallback=presets[i===0?1:0].name;
+    const next=presets.filter((_,j)=>j!==i);
+    setPresets(next); savePresets(next);
+    setRows(p=>p.map(r=>r.name===delName?{...r,name:fallback}:r));
+    if (editIdx===i) setEditIdx(null);
+  };
+
+  const handleImport = async () => {
+    if (!importId.trim()) return;
+    setSyncing(true);
+    const cloud = await loadCloudPresets(importId.trim());
+    setSyncing(false);
+    if (cloud && cloud.length > 0) {
+      const m=cloud.map(s=>({priceMode:"sqm",fixedPrice:0,fixedUnit:"장",...s,fixedPrice:s.fixedPrice??s.plPrice??0,fixedUnit:s.fixedUnit??"장"}));
+      setPresets(m); savePresets(m); showToast("불러오기 완료 ✓"); setImportId("");
+    } else showToast("데이터를 찾을 수 없어요");
+  };
+
+  const updateExtraPrice = (i, val) => {
+    const next = extras.map((e,j)=>j===i?{...e,price:pn(val)||0}:e);
+    setExtras(next); saveExtrasLocal(next);
+  };
+
+  const addExtra = () => {
+    if (!newExtra.label) return;
+    const next = [...extras, {id:"custom_"+Date.now(), label:newExtra.label, unit:newExtra.unit||"m", price:pn(newExtra.price)||0, qty:"", enabled:false}];
+    setExtras(next); saveExtrasLocal(next);
+    setNewExtra({label:"",unit:"m",price:""}); setShowAddExtra(false);
+  };
+
+  const delExtra = (i) => {
+    const next = extras.filter((_,j)=>j!==i);
+    setExtras(next); saveExtrasLocal(next);
+  };
+
+  const getPreset = row => presets.find(p=>p.name===row.name);
+
+  const calcRow = row => {
+    if (row.calcMode==="unit") {
+      const q=pn(row.unitQty), px=pn(row.unitPriceEa);
+      return {mode:"unit",qty:q,priceEa:px,total:q*px,baseSqm:0,isFixed:false};
+    }
+    const preset=getPreset(row);
+    const isFixed=preset?.priceMode==="fixed";
+    if (isFixed) {
+      const fixedPrice=preset?.fixedPrice||0, qty=pn(row.qty)||pn(row.sqmManual);
+      return {mode:"fixed",isFixed:true,fixedPrice,fixedUnit:preset?.fixedUnit||"장",qty,total:qty*fixedPrice,baseSqm:0,matCost:qty*fixedPrice,cutCost:0};
+    }
+    let hebePx=0;
+    if (row.priceType==="custom") hebePx=pn(row.customPrice);
+    else if (preset) hebePx=row.priceType==="retail"?preset.retail:preset.b2b;
+    let baseSqm=0;
+    if (row.calcMode==="size") {
+      const w=row.width==="custom"?pn(row.widthCustom):pn(row.width);
+      const l=row.length==="custom"?pn(row.lengthCustom):pn(row.length);
+      const q=pn(row.qty);
+      if(w>0&&l>0&&q>0) baseSqm=(w/1000)*(l/1000)*q;
+    } else baseSqm=pn(row.sqmManual);
+    const lossSqm=row.lossType==="multi"?baseSqm*row.lossMulti:baseSqm;
+    const matCost=lossSqm*hebePx, cutCost=row.cutting?baseSqm*10000:0;
+    return {mode:"sqm",isFixed:false,hebePx,baseSqm,lossSqm,matCost,cutCost,total:matCost+cutCost};
+  };
+
+  const calcs      = rows.map(calcRow);
+  const rowsGrand  = calcs.reduce((a,c)=>a+c.total,0);
+  const extraGrand = extras.reduce((a,e)=>a+(e.enabled?pn(e.qty)*e.price:0),0);
+  const grand      = rowsGrand+extraGrand;
+
+  const PresetForm = ({val,setVal,onSave,onCancel,title}) => (
+    <div style={{background:"#1a1810",border:"1px solid #c8a96e33",borderRadius:"8px",padding:"12px",marginBottom:"10px"}}>
+      {title&&<div style={{fontSize:"11px",color:"#c8a96e",marginBottom:"10px"}}>{title}</div>}
+      <div style={{marginBottom:"12px"}}>
+        <div className="lbl">판매 방식</div>
+        <div style={{display:"flex",gap:"6px"}}>
+          <button className={`tab ${val.priceMode==="sqm"?"on":""}`}   onClick={()=>setVal(p=>({...p,priceMode:"sqm"}))}>헤베단가 (㎡)</button>
+          <button className={`tab ${val.priceMode==="fixed"?"on":""}`} onClick={()=>setVal(p=>({...p,priceMode:"fixed"}))}>고정단가</button>
+        </div>
+      </div>
+      {val.priceMode==="sqm"
+        ?<div className="g3" style={{marginBottom:"10px"}}>
+          <div><div className="lbl">석종명</div><input className="inp" placeholder="예) 거창석" value={val.name} onChange={e=>setVal(p=>({...p,name:e.target.value}))}/></div>
+          <div><div className="lbl">B2B (₩/㎡)</div><input className="inp" type="number" placeholder="0" value={val.b2b} onChange={e=>setVal(p=>({...p,b2b:e.target.value}))}/></div>
+          <div><div className="lbl">낱장 (₩/㎡)</div><input className="inp" type="number" placeholder="0" value={val.retail} onChange={e=>setVal(p=>({...p,retail:e.target.value}))}/></div>
+        </div>
+        :<div className="g3" style={{marginBottom:"10px"}}>
+          <div><div className="lbl">석종명</div><input className="inp" placeholder="예) 현무암 부정형" value={val.name} onChange={e=>setVal(p=>({...p,name:e.target.value}))}/></div>
+          <div><div className="lbl">단가 (₩)</div><input className="inp" type="number" placeholder="350000" value={val.fixedPrice} onChange={e=>setVal(p=>({...p,fixedPrice:e.target.value}))}/></div>
+          <div><div className="lbl">단위</div><input className="inp" placeholder="장, EA…" value={val.fixedUnit} onChange={e=>setVal(p=>({...p,fixedUnit:e.target.value}))}/></div>
+        </div>
+      }
+      <div style={{display:"flex",gap:"8px"}}>
+        <button className="primary" style={{fontSize:"12px",padding:"6px 16px"}} onClick={onSave}>저장</button>
+        <button className="ghost"   style={{fontSize:"12px",padding:"6px 12px"}} onClick={onCancel}>취소</button>
+      </div>
+    </div>
+  );
+
+  const ExtraRow = ({e,i}) => (
+    <div className={`crow ${e.enabled?"on":""}`} onClick={()=>setExtras(p=>p.map((x,j)=>j===i?{...x,enabled:!x.enabled}:x))}>
+      <input type="checkbox" checked={e.enabled} readOnly onClick={ev=>ev.stopPropagation()}/>
+      <span style={{flex:1,fontSize:"13px",color:e.enabled?"#e8e0d4":"#666"}}>{e.label}</span>
+      {showExtrasEdit
+        ? <div style={{display:"flex",alignItems:"center",gap:"6px"}} onClick={ev=>ev.stopPropagation()}>
+            <input className="inp" type="number" style={{width:"80px",textAlign:"right"}}
+              value={e.price} onChange={ev=>updateExtraPrice(i,ev.target.value)}/>
+            <span style={{fontSize:"11px",color:"#555",minWidth:"24px"}}>원/{e.unit}</span>
+            {e.id&&e.id.startsWith("custom_")&&
+              <button className="danger" style={{fontSize:"11px",padding:"3px 8px",flexShrink:0}} onClick={()=>delExtra(i)}>삭제</button>
+            }
+          </div>
+        : <span style={{fontSize:"11px",color:"#444"}}><span className="num">{comma(e.price)}</span>원/{e.unit}</span>
+      }
+      {e.enabled&&!showExtrasEdit&&(
+        <div style={{display:"flex",alignItems:"center",gap:"6px"}} onClick={ev=>ev.stopPropagation()}>
+          <input className="inp" type="number" placeholder="수량" style={{width:"80px",textAlign:"right"}}
+            value={e.qty} onChange={ev=>setExtras(p=>p.map((x,j)=>j===i?{...x,qty:ev.target.value}:x))}/>
+          <span style={{fontSize:"11px",color:"#555"}}>{e.unit}</span>
+          {pn(e.qty)>0&&<span className="num" style={{fontSize:"12px",color:"#c8a96e",minWidth:"80px",textAlign:"right"}}>{comma(pn(e.qty)*e.price)}원</span>}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div style={{minHeight:"100vh"}}>
+      {toast&&<div className="toast">{toast}</div>}
+
+      {/* 공유 모달 */}
+      {showShare&&(
+        <div className="modal-bg" onClick={()=>setShowShare(false)}>
+          <div className="modal" onClick={e=>e.stopPropagation()}>
+            <div style={{fontSize:"14px",fontWeight:700,color:"#c8a96e",marginBottom:"16px"}}>📱 다른 기기에서 열기</div>
+            <div style={{fontSize:"12px",color:"#888",marginBottom:"6px"}}>내 공유 ID</div>
+            <div style={{background:"#111",border:"1px solid #333",borderRadius:"6px",padding:"10px 12px",fontFamily:"'DM Mono',monospace",fontSize:"11px",color:"#c8a96e",wordBreak:"break-all",marginBottom:"6px",userSelect:"all",cursor:"text"}}>{userId}</div>
+            <div style={{fontSize:"11px",color:"#555",marginBottom:"16px"}}>꾹 눌러서 복사하세요</div>
+            <hr style={{border:"none",borderTop:"1px solid #222",marginBottom:"16px"}}/>
+            <div style={{fontSize:"12px",color:"#888",marginBottom:"8px"}}>다른 기기 ID로 불러오기</div>
+            <div style={{display:"flex",gap:"8px",marginBottom:"16px"}}>
+              <input className="inp" placeholder="공유 ID 붙여넣기" value={importId} onChange={e=>setImportId(e.target.value)}/>
+              <button className="primary" style={{whiteSpace:"nowrap",fontSize:"12px",padding:"8px 14px"}} onClick={handleImport}>불러오기</button>
+            </div>
+            <button className="ghost" style={{width:"100%",textAlign:"center"}} onClick={()=>setShowShare(false)}>닫기</button>
+          </div>
+        </div>
+      )}
+
+      {/* 헤더 */}
+      <div style={{background:"#141414",borderBottom:"1px solid #1e1e1e",padding:"16px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:50}}>
+        <div>
+          <div style={{fontSize:"18px",fontWeight:700,letterSpacing:"1px",color:"#c8a96e"}}>石材 견적 계산기</div>
+          <div style={{fontSize:"11px",color:"#444",marginTop:"2px"}}>STONE ESTIMATE CALCULATOR</div>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:"4px"}}>
+          <button className="ghost" style={{fontSize:"11px",padding:"4px 10px"}} onClick={()=>setShowShare(true)}>🔗 공유</button>
+          <div style={{fontSize:"10px",color:syncing?"#c8a96e":"#333"}}>
+            {syncing?"동기화 중...":lastSync?`${lastSync.getHours()}:${String(lastSync.getMinutes()).padStart(2,"0")} 저장됨`:"클라우드 연결됨"}
+          </div>
+        </div>
+      </div>
+
+      <div style={{maxWidth:"820px",margin:"0 auto",padding:"20px 16px"}}>
+
+        {/* 석종 섹션 */}
+        <div style={{background:"#141414",border:"1px solid #222",borderRadius:"10px",padding:"14px 16px",marginBottom:"24px"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:showPresets?"12px":"0"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}>
+              <span className="sec">석종 단가</span>
+              <span style={{fontSize:"11px",color:"#444"}}>({presets.length}개)</span>
+              {!showPresets&&presets.map((s,i)=>(
+                <span key={i} style={{background:"#1e1e1e",border:"1px solid #2a2a2a",borderRadius:"12px",padding:"2px 10px",fontSize:"11px",color:s.priceMode==="fixed"?"#c49de8":"#c8a96e"}}>
+                  {s.name}{s.priceMode==="fixed"&&<span style={{fontSize:"9px",marginLeft:"3px",opacity:.6}}>{s.fixedUnit}</span>}
+                </span>
+              ))}
+            </div>
+            <button className="ghost" style={{fontSize:"11px",padding:"4px 10px",flexShrink:0}} onClick={()=>{setShowPresets(p=>!p);setShowAdd(false);setEditIdx(null);}}>
+              {showPresets?"접기 ▲":"관리 ▼"}
+            </button>
+          </div>
+          {showPresets&&(
+            <div>
+              <div style={{display:"flex",flexDirection:"column",gap:"6px",marginBottom:"10px"}}>
+                {presets.map((s,i)=>(
+                  <div key={i} style={{background:editIdx===i?"#1a1810":"#111",border:editIdx===i?"1px solid #c8a96e44":"1px solid #222",borderRadius:"8px",padding:"8px 12px",display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}>
+                    <span style={{color:s.priceMode==="fixed"?"#c49de8":"#c8a96e",fontWeight:600,minWidth:"80px"}}>{s.name}</span>
+                    {s.priceMode==="fixed"
+                      ?<><span className="fixed-tag">{s.fixedUnit||"장"}</span><span style={{fontSize:"12px",color:"#555"}}>단가</span><span className="num" style={{fontSize:"12px",color:"#aaa"}}>{comma(s.fixedPrice||s.plPrice)}</span><span style={{fontSize:"11px",color:"#555"}}>원/{s.fixedUnit||"장"}</span></>
+                      :<><span style={{fontSize:"12px",color:"#555"}}>B2B</span><span className="num" style={{fontSize:"12px",color:"#aaa"}}>{comma(s.b2b)}</span><span style={{fontSize:"11px",color:"#333",margin:"0 2px"}}>/</span><span style={{fontSize:"12px",color:"#555"}}>낱장</span><span className="num" style={{fontSize:"12px",color:"#aaa"}}>{comma(s.retail)}</span></>
+                    }
+                    <div style={{marginLeft:"auto",display:"flex",gap:"6px"}}>
+                      <button className="edit-btn" onClick={()=>editIdx===i?setEditIdx(null):startEdit(i)}>{editIdx===i?"취소":"수정"}</button>
+                      {presets.length>1&&<button className="danger" style={{fontSize:"11px",padding:"3px 8px"}} onClick={()=>delPreset(i)}>삭제</button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {editIdx!==null&&<PresetForm val={ep} setVal={setEp} title={`수정 중 — ${presets[editIdx]?.name}`} onSave={saveEdit} onCancel={()=>setEditIdx(null)}/>}
+              {!showAdd
+                ?<button className="ghost" style={{fontSize:"11px",width:"100%",textAlign:"center"}} onClick={()=>setShowAdd(true)}>+ 석종 추가</button>
+                :<PresetForm val={np} setVal={setNp} title="새 석종 추가" onSave={savePreset} onCancel={()=>setShowAdd(false)}/>
+              }
+            </div>
+          )}
+        </div>
+
+        {/* 석재 항목 */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"12px"}}>
+          <span className="sec">석재 계산</span>
+          <button className="ghost" style={{fontSize:"11px"}} onClick={addRow}>+ 항목 추가</button>
+        </div>
+        <div style={{marginBottom:"28px"}}>
+          {rows.map((row,idx)=>{
+            const c=calcs[idx];
+            const preset=getPreset(row);
+            const isFixed=preset?.priceMode==="fixed";
+            const isUnit=row.calcMode==="unit";
+            const effW=row.width==="custom"?pn(row.widthCustom):pn(row.width);
+            const effL=row.length==="custom"?pn(row.lengthCustom):pn(row.length);
+            const borderCol=isUnit?"#7eb8d4":isFixed?"#a06ec8":"#2a2a2a";
+            return (
+              <div key={row.id} style={{background:"#1a1a1a",border:`1px solid ${borderCol}55`,borderRadius:"10px",padding:"16px",marginBottom:"10px"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"14px"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:"10px"}}>
+                    <span style={{fontSize:"12px",color:"#444"}}>항목 {idx+1}</span>
+                    <input style={{background:"transparent",border:"none",borderBottom:"1px solid #333",color:"#888",fontSize:"12px",padding:"2px 6px",width:"140px",fontFamily:"'Noto Sans KR',sans-serif"}}
+                      placeholder="품명 메모" value={row.label} onChange={e=>upd(row.id,"label",e.target.value)}/>
+                  </div>
+                  {rows.length>1&&<button className="danger" onClick={()=>delRow(row.id)}>삭제</button>}
+                </div>
+                <div style={{display:"flex",gap:"6px",marginBottom:"14px",flexWrap:"wrap"}}>
+                  <span style={{fontSize:"11px",color:"#555",alignSelf:"center"}}>모드:</span>
+                  <button className={`tab ${row.calcMode==="size"?"on":""}`}  onClick={()=>upd(row.id,"calcMode","size")}>사이즈 입력</button>
+                  <button className={`tab ${row.calcMode==="sqm"?"on":""}`}   onClick={()=>upd(row.id,"calcMode","sqm")}>헤베 직접입력</button>
+                  <button className={`tab ${row.calcMode==="unit"?"uon":""}`} onClick={()=>upd(row.id,"calcMode","unit")}>장당 단가</button>
+                </div>
+                {isUnit&&(
+                  <div style={{background:"#111820",border:"1px solid #7eb8d422",borderRadius:"8px",padding:"14px"}}>
+                    <div style={{fontSize:"11px",color:"#7eb8d4",marginBottom:"12px"}}>장당 단가 판매</div>
+                    <div className="g3" style={{marginBottom:"10px"}}>
+                      <div><div className="lbl">장수</div><input className="inp" type="number" placeholder="0" value={row.unitQty} onChange={e=>upd(row.id,"unitQty",e.target.value)}/></div>
+                      <div><div className="lbl">장당 단가</div><input className="inp" type="number" placeholder="10000" value={row.unitPriceEa} onChange={e=>upd(row.id,"unitPriceEa",e.target.value)}/></div>
+                      <div><div className="lbl">합계</div>
+                        <div style={{background:"#0e1520",border:"1px solid #7eb8d433",borderRadius:"6px",padding:"8px 12px",minHeight:"38px",display:"flex",alignItems:"center"}}>
+                          {c.qty>0&&c.priceEa>0?<><span className="num" style={{color:"#7eb8d4",fontSize:"15px",fontWeight:700}}>{comma(c.total)}</span><span style={{color:"#556",fontSize:"11px",marginLeft:"4px"}}>원</span></>:<span style={{color:"#333",fontSize:"12px"}}>—</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {!isUnit&&(
+                  <div>
+                    <div style={{marginBottom:"14px",display:"flex",gap:"10px",alignItems:"flex-end",flexWrap:"wrap"}}>
+                      <div style={{flex:1,minWidth:"120px"}}>
+                        <div className="lbl">석종</div>
+                        <select className="sel" value={row.name} onChange={e=>upd(row.id,"name",e.target.value)}>
+                          {presets.map(p=><option key={p.name}>{p.name}</option>)}
+                        </select>
+                      </div>
+                      {isFixed
+                        ?<div style={{background:"#1a1020",border:"1px solid #a06ec833",borderRadius:"6px",padding:"8px 14px",fontSize:"12px",whiteSpace:"nowrap"}}>
+                          <span className="fixed-tag" style={{marginRight:"6px"}}>{preset?.fixedUnit||"장"}</span>
+                          <span style={{color:"#888"}}>당 </span>
+                          <span className="num" style={{color:"#c49de8",fontWeight:700}}>{comma(preset?.fixedPrice||preset?.plPrice)}</span>
+                          <span style={{color:"#555",fontSize:"11px"}}> 원</span>
+                        </div>
+                        :<>
+                          <div style={{flex:1,minWidth:"100px"}}>
+                            <div className="lbl">판매 유형</div>
+                            <select className="sel" value={row.priceType} onChange={e=>upd(row.id,"priceType",e.target.value)}>
+                              <option value="retail">낱장</option>
+                              <option value="b2b">헤베 (B2B)</option>
+                              <option value="custom">직접입력</option>
+                            </select>
+                          </div>
+                          <div style={{flex:1,minWidth:"100px"}}>
+                            <div className="lbl">{row.priceType==="custom"?"단가 입력":"적용 단가"}</div>
+                            {row.priceType==="custom"
+                              ?<input className="inp" type="number" placeholder="₩/㎡" value={row.customPrice} onChange={e=>upd(row.id,"customPrice",e.target.value)}/>
+                              :<div style={{background:"#111",border:"1px solid #222",borderRadius:"6px",padding:"8px 12px"}}>
+                                <span className="num" style={{color:"#c8a96e"}}>{comma(c.hebePx)}</span>
+                                <span style={{color:"#444",fontSize:"11px"}}> 원/㎡</span>
+                              </div>
+                            }
+                          </div>
+                        </>
+                      }
+                    </div>
+                    {isFixed?(
+                      <div style={{marginBottom:"12px"}}>
+                        <div className="lbl">수량 ({preset?.fixedUnit||"장"})</div>
+                        <input className="inp" type="number" placeholder="0" style={{maxWidth:"160px"}} value={row.qty} onChange={e=>upd(row.id,"qty",e.target.value)}/>
+                      </div>
+                    ):(
+                      <>
+                        {row.calcMode==="size"&&(
+                          <div style={{marginBottom:"12px"}}>
+                            <div className="g4" style={{marginBottom:"10px"}}>
+                              <div><div className="lbl">너비(mm)</div>
+                                <select className="sel" value={row.width} onChange={e=>upd(row.id,"width",e.target.value)}>
+                                  <option value="">선택</option>
+                                  {WIDTHS.map(w=><option key={w} value={w}>{w}</option>)}
+                                  <option value="custom">직접입력</option>
+                                </select>
+                              </div>
+                              {row.width==="custom"&&<div><div className="lbl">너비직접</div><input className="inp" type="number" placeholder="mm" value={row.widthCustom||""} onChange={e=>upd(row.id,"widthCustom",e.target.value)}/></div>}
+                              <div><div className="lbl">길이(mm)</div>
+                                <select className="sel" value={row.length} onChange={e=>upd(row.id,"length",e.target.value)}>
+                                  <option value="">선택</option>
+                                  {LENGTHS.map(l=><option key={l} value={l}>{l}</option>)}
+                                  <option value="custom">직접입력</option>
+                                </select>
+                              </div>
+                              {row.length==="custom"&&<div><div className="lbl">길이직접</div><input className="inp" type="number" placeholder="mm" value={row.lengthCustom||""} onChange={e=>upd(row.id,"lengthCustom",e.target.value)}/></div>}
+                              <div><div className="lbl">장수</div><input className="inp" type="number" placeholder="0" value={row.qty} onChange={e=>upd(row.id,"qty",e.target.value)}/></div>
+                            </div>
+                            {c.baseSqm>0&&<div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+                              <div className="badge">실 헤베 <span className="num" style={{color:"#c8a96e"}}>{c.baseSqm.toFixed(4)}</span> ㎡
+                                {effW&&effL&&pn(row.qty)>0&&<span style={{color:"#555",fontSize:"11px",marginLeft:"6px"}}>({effW}×{effL}×{pn(row.qty)}장)</span>}
+                              </div>
+                              {row.lossType==="multi"&&<div className="badge">로스 <span className="num" style={{color:"#e8a060"}}>{c.lossSqm.toFixed(4)}</span> ㎡ <span style={{color:"#555",fontSize:"11px"}}>×{row.lossMulti}</span></div>}
+                            </div>}
+                          </div>
+                        )}
+                        {row.calcMode==="sqm"&&(
+                          <div style={{marginBottom:"12px"}}>
+                            <div className="lbl">수량 (㎡)</div>
+                            <input className="inp" type="number" placeholder="0.00" step="0.01" style={{maxWidth:"160px"}} value={row.sqmManual} onChange={e=>upd(row.id,"sqmManual",e.target.value)}/>
+                          </div>
+                        )}
+                        <div style={{display:"flex",gap:"8px",alignItems:"center",marginBottom:"10px",flexWrap:"wrap"}}>
+                          <span style={{fontSize:"11px",color:"#555"}}>로스:</span>
+                          <button className={`tab ${row.lossType==="actual"?"on":""}`} onClick={()=>upd(row.id,"lossType","actual")}>실측</button>
+                          <button className={`tab ${row.lossType==="multi"?"on":""}`}  onClick={()=>upd(row.id,"lossType","multi")}>× 배수</button>
+                          {row.lossType==="multi"&&<input className="inp" type="number" step="0.01" style={{width:"70px"}} value={row.lossMulti} onChange={e=>upd(row.id,"lossMulti",parseFloat(e.target.value)||1)}/>}
+                          <label style={{display:"flex",alignItems:"center",gap:"6px",cursor:"pointer",fontSize:"12px",color:row.cutting?"#c8a96e":"#555",marginLeft:"8px"}}>
+                            <input type="checkbox" checked={row.cutting} onChange={e=>upd(row.id,"cutting",e.target.checked)}/>
+                            재단비 (+₩10,000/㎡)
+                          </label>
+                        </div>
+                      </>
+                    )}
+                    {((!isFixed&&c.baseSqm>0)||(isFixed&&c.qty>0))&&(
+                      <div style={{background:"#111",borderRadius:"6px",padding:"12px 14px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                        {!isFixed&&<div style={{fontSize:"12px",color:"#555"}}>
+                          자재 <span className="num" style={{color:"#aaa"}}>{comma(c.matCost)}</span>
+                          {row.cutting&&<> + 재단 <span className="num" style={{color:"#aaa"}}>{comma(c.cutCost)}</span></>}
+                        </div>}
+                        {isFixed&&<div/>}
+                        <div style={{textAlign:"right"}}>
+                          <div style={{fontSize:"11px",color:"#555",marginBottom:"2px"}}>소계</div>
+                          <span className={isFixed?"subtotalp-num":"subtotal-num"}>{comma(c.total)}</span>
+                          <span style={{fontSize:"12px",color:"#666",marginLeft:"4px"}}>원</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 추가 작업 */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"12px"}}>
+          <span className="sec">추가 작업</span>
+          <button className="ghost" style={{fontSize:"11px",padding:"4px 10px",color:showExtrasEdit?"#c8a96e":"#666",borderColor:showExtrasEdit?"#c8a96e44":"#333"}}
+            onClick={()=>setShowExtrasEdit(p=>!p)}>
+            {showExtrasEdit?"단가 수정 완료":"단가 수정"}
+          </button>
+        </div>
+        {showExtrasEdit&&<div style={{fontSize:"11px",color:"#c8a96e55",marginBottom:"8px",paddingLeft:"4px"}}>단가 수정 가능 · 직접 추가한 항목은 삭제 가능</div>}
+        <div style={{marginBottom:"28px",display:"flex",flexDirection:"column",gap:"6px"}}>
+          <div style={{fontSize:"10px",color:"#444",letterSpacing:"1px",padding:"2px 4px"}}>재단</div>
+          {extras.filter(e=>["cut_small","cut_basic"].includes(e.id)).map(e=><ExtraRow key={e.id} e={e} i={extras.findIndex(x=>x.id===e.id)}/>)}
+          <hr className="divider"/>
+          <div style={{fontSize:"10px",color:"#444",letterSpacing:"1px",padding:"2px 4px"}}>가공</div>
+          {extras.filter(e=>!["cut_small","cut_basic"].includes(e.id)).map(e=><ExtraRow key={e.id} e={e} i={extras.findIndex(x=>x.id===e.id)}/>)}
+
+          {showAddExtra&&(
+            <div style={{background:"#1a1810",border:"1px solid #c8a96e33",borderRadius:"8px",padding:"12px",marginTop:"4px"}}>
+              <div style={{fontSize:"11px",color:"#c8a96e",marginBottom:"10px"}}>새 추가작업 항목</div>
+              <div className="g3" style={{marginBottom:"10px"}}>
+                <div><div className="lbl">항목명</div><input className="inp" placeholder="예) 곡선가공" value={newExtra.label} onChange={e=>setNewExtra(p=>({...p,label:e.target.value}))}/></div>
+                <div><div className="lbl">단가 (₩)</div><input className="inp" type="number" placeholder="0" value={newExtra.price} onChange={e=>setNewExtra(p=>({...p,price:e.target.value}))}/></div>
+                <div><div className="lbl">단위</div>
+                  <select className="sel" value={newExtra.unit} onChange={e=>setNewExtra(p=>({...p,unit:e.target.value}))}>
+                    <option value="m">m</option>
+                    <option value="개">개</option>
+                    <option value="장">장</option>
+                    <option value="식">식</option>
+                    <option value="EA">EA</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{display:"flex",gap:"8px"}}>
+                <button className="primary" style={{fontSize:"12px",padding:"6px 16px"}} onClick={addExtra}>추가</button>
+                <button className="ghost"   style={{fontSize:"12px",padding:"6px 12px"}} onClick={()=>setShowAddExtra(false)}>취소</button>
+              </div>
+            </div>
+          )}
+          {!showAddExtra&&(
+            <button className="ghost" style={{fontSize:"11px",width:"100%",textAlign:"center",marginTop:"4px"}} onClick={()=>setShowAddExtra(true)}>+ 항목 추가</button>
+          )}
+        </div>
+
+        {/* 합계 */}
+        <div style={{background:"linear-gradient(135deg,#1a1710,#1a1a1a)",border:"1px solid #c8a96e44",borderRadius:"16px",padding:"28px 24px",marginBottom:"40px"}}>
+          <div style={{fontSize:"11px",color:"#555",letterSpacing:"2px",marginBottom:"20px"}}>TOTAL ESTIMATE</div>
+          {rowsGrand>0&&(
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px",paddingBottom:"10px",borderBottom:"1px solid #222"}}>
+              <span style={{fontSize:"13px",color:"#666"}}>석재 합계</span>
+              <span><span className="num" style={{fontSize:"20px",color:"#aaa",fontWeight:600}}>{comma(rowsGrand)}</span><span style={{fontSize:"12px",color:"#555",marginLeft:"3px"}}>원</span></span>
+            </div>
+          )}
+          {extraGrand>0&&(
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px",paddingBottom:"10px",borderBottom:"1px solid #222"}}>
+              <span style={{fontSize:"13px",color:"#666"}}>추가 작업</span>
+              <span><span className="num" style={{fontSize:"20px",color:"#aaa",fontWeight:600}}>{comma(extraGrand)}</span><span style={{fontSize:"12px",color:"#555",marginLeft:"3px"}}>원</span></span>
+            </div>
+          )}
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",marginTop:"16px"}}>
+            <span style={{fontSize:"14px",color:"#888"}}>최종 견적금액</span>
+            <div style={{textAlign:"right"}}>
+              <span className="grand-total">{comma(grand)||"0"}</span>
+              <span style={{fontSize:"18px",color:"#888",marginLeft:"6px"}}>원</span>
+            </div>
+          </div>
+          {grand>0&&(
+            <div style={{marginTop:"14px",background:"#ffffff08",borderRadius:"8px",padding:"10px 14px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <span style={{fontSize:"12px",color:"#555"}}>부가세(10%) 포함</span>
+              <span><span className="num" style={{fontSize:"18px",color:"#888",fontWeight:600}}>{comma(grand*1.1)}</span><span style={{fontSize:"12px",color:"#555",marginLeft:"3px"}}>원</span></span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+
+</body>
+</html>
